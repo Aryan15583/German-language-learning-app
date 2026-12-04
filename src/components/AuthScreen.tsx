@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { emailProblem, passwordProblem } from "../core/lib/vault";
 import { useAccount } from "../web/account";
 import { isNativeApp } from "../web/native";
+import { loginFailed, loginSucceeded, loginWaitSeconds } from "../web/loginThrottle";
 import { Button, Card, Chip, cx, fieldClass, HeartPlane, Spinner } from "./ui";
 import { Onboarding, WelcomeSplash } from "./Welcome";
 
@@ -112,7 +113,12 @@ function AuthForm({ chosenMode, setMode }: { chosenMode: Mode; setMode: (m: Mode
         if (p) return setError(p);
         if (password !== confirm) return setError("The two passphrases don’t match.");
       }
-      return run(() => acct.unlock(password));
+      const wait = loginWaitSeconds();
+      if (wait > 0) return setError(`Too many wrong tries. Please wait ${wait} seconds and try again.`);
+      const r = await run(() => acct.unlock(password));
+      if (r.ok) loginSucceeded();
+      else loginFailed();
+      return r;
     }
     if (phase === "recovery") {
       const p = passwordProblem(password);
@@ -136,7 +142,12 @@ function AuthForm({ chosenMode, setMode }: { chosenMode: Mode; setMode: (m: Mode
       return run(() => acct.signUp(email, password));
     }
     setLastSignup(email);
-    return run(() => acct.signIn(email, password));
+    const wait = loginWaitSeconds();
+    if (wait > 0) return setError(`Too many wrong tries. Please wait ${wait} seconds and try again.`);
+    const r = await run(() => acct.signIn(email, password));
+    if (r.ok) loginSucceeded();
+    else if (r.code !== "not-confirmed") loginFailed();
+    return r;
   };
 
   const pwLabel = google && phase === "unlock" ? "Backup passphrase" : "Password";

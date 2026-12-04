@@ -17,12 +17,19 @@
 const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info",
+// Browsers may only call this from our own website and the Android app (CORS).
+// The database's own calls don't come from a browser, so they aren't affected.
+const ALLOWED_ORIGINS = new Set(["https://zwei-herzen-until-berlin.vercel.app", "https://app.zweiherzen"]);
+const corsFor = (req: Request): Record<string, string> => {
+  const origin = req.headers.get("origin") ?? "";
+  return {
+    ...(ALLOWED_ORIGINS.has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+    Vary: "Origin",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info",
+  };
 };
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 // ---------- database (PostgREST with the service key) ----------
 async function rest(path: string, init: RequestInit = {}, prefer?: string): Promise<unknown> {
@@ -252,7 +259,13 @@ async function sendAll(subs: Sub[], payload: { t: string }): Promise<number> {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  const res = await handle(req);
+  for (const [k, v] of Object.entries(corsFor(req))) res.headers.set(k, v);
+  return res;
+});
+
+async function handle(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204 });
   try {
     if (req.method === "GET") return json({ publicKey: (await keys()).public_key });
     if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -288,4 +301,4 @@ Deno.serve(async (req) => {
     console.error("notify failed", String(e));
     return json({ error: "server" }, 500);
   }
-});
+}
