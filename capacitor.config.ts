@@ -15,6 +15,8 @@ const config: CapacitorConfig = {
   android: {
     backgroundColor: "#fff6f8",
     allowMixedContent: false,
+    // No remote debugging of the app's screens (debug mode off).
+    webContentsDebuggingEnabled: false,
   },
   plugins: {
     PushNotifications: { presentationOptions: ["badge", "sound", "alert"] },

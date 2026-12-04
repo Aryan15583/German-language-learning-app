@@ -7,3 +7,15 @@ next-env.d.ts
 .DS_Store
 npm-debug.*
 .env*.local
+
+# Secrets never go in the repo (they live in Vercel / GitHub / Supabase secrets)
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pem
+google-services.json
+*service-account*.json
+*-firebase-adminsdk-*.json

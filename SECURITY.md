@@ -55,5 +55,22 @@ The site is a static Next.js export built with webpack, which adds no inline scr
 - After you've both signed up, turn off **Allow new users to sign up** in Supabase (Authentication → Sign In / Providers).
 The headers stop search engines from indexing the site, but anyone with the link can still open it. For a truly private link, turn on **Vercel → Project → Settings → Deployment Protection** (Vercel Authentication, or Password Protection on paid plans).
 
+## Checklist audit (December 2026)
+| Check | Status |
+| --- | --- |
+| API keys not in code | Only the public Supabase URL and publishable key are used in the app (meant to be public; protected by row-level security). Service keys live only in Supabase / GitHub secrets. |
+| No `.env` or secret files on GitHub | Never committed. `.gitignore` also blocks `.env*`, keystores, `google-services.json` and service-account files. |
+| Old secrets in git history | Whole history scanned for keys, tokens, private keys and connection strings: none found, so nothing to revoke. |
+| Each user sees only their own data | Row-level security on every table; SQL tests in `supabase/tests`. Chats and media are end-to-end encrypted. |
+| Passwords hashed | Supabase Auth (bcrypt). The backup is encrypted with a key derived from the password (PBKDF2-SHA256, 200k rounds); app PIN hashed with PBKDF2. |
+| Input checked | Every database function validates its input; React escapes all text (no `innerHTML`). |
+| XSS | Strict CSP (`script-src 'self'`, no inline scripts). |
+| Login rate limit | Supabase limits sign-ins per IP; the app also waits 30 s after 5 wrong tries on a phone (doubling, up to 15 min). |
+| CORS only our domain | The notify function only allows the website and the Android app. (Supabase's own API allows any origin; RLS protects it.) |
+| Security headers on, debug off | CSP, HSTS (preload), X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy. No source maps or debug logs in production; Android app debugging off. |
+| Packages updated, old code removed | Latest patch/minor versions; shipped dependencies have 0 known vulnerabilities (`tar` pinned to a fixed version). No unused source files. |
+| Uploads type and size checked | Storage bucket is private, max 50 MB, encrypted files only, 200 files/day/account, auto-deleted after 30 days. |
+| Database not public | No table is readable without RLS; secrets tables have no grants. |
+
 ## Reporting
 Found a problem? Open a private security advisory on the GitHub repository.
