@@ -1,6 +1,9 @@
-// "Update" button: is there a newer version of the website?
-// Website and installed web app only (the Android app updates through Google Play): each deploy
-// has a new Next.js build id. Compare ours with the one the server has now.
+// "Update" buttons.
+//  - Website and installed web app: each deploy has a new Next.js build id; compare ours with the server's.
+//  - Android app: GitHub's "android" release says "Build N"; the app knows its own build number.
+
+export const APK_URL = "https://github.com/Aryan15583/German-language-learning-app/releases/download/android/zwei-herzen.apk";
+const RELEASE_API = "https://api.github.com/repos/Aryan15583/German-language-learning-app/releases/tags/android";
 
 /** The build id of the version on screen. */
 export function currentBuildId(): string | null {
@@ -38,4 +41,18 @@ export async function applyWebUpdate() {
     // no service worker: a reload is enough
   }
   window.location.reload();
+}
+
+/** The newest published Android build number (null if unknown, unpublished or offline). */
+export async function latestAndroidBuild(): Promise<number | null> {
+  try {
+    const res = await fetch(RELEASE_API, { cache: "no-store", headers: { Accept: "application/vnd.github+json" } });
+    if (!res.ok) return null;
+    const rel = (await res.json()) as { body?: string; assets?: { name: string }[] };
+    if (!rel.assets?.some((a) => a.name === "zwei-herzen.apk")) return null;
+    const m = (rel.body ?? "").match(/Build\s+(\d+)/);
+    return m ? Number(m[1]) : null;
+  } catch {
+    return null;
+  }
 }

@@ -26,6 +26,7 @@ export default function Privacy() {
           <li>Microphone — only while you record a voice message.</li>
           <li>Notifications — for new messages and your daily reminder.</li>
           <li>Saving to the gallery — only photos and videos you choose to save. The app never reads your other photos.</li>
+          <li>Installing updates — only the app’s own new version, which Android installs after you confirm.</li>
         </ul>
       </Section>
       <Section title="Services used">

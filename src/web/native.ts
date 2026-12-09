@@ -94,15 +94,32 @@ export async function nativeSaveToGallery(files: { blob: Blob; mime: string; nam
   return saved;
 }
 
-/** This app's version, e.g. "1.0.12" (null on the website). */
-export async function nativeAppVersion(): Promise<string | null> {
+/** This app's build number (the GitHub build it came from), or null on the website. */
+export async function nativeAppBuild(): Promise<number | null> {
   if (!isNativeApp()) return null;
   const { App } = await import("@capacitor/app");
   const info = await App.getInfo().catch(() => null);
-  return info?.version ?? null;
+  const n = Number(info?.build);
+  return Number.isFinite(n) ? n : null;
 }
 
-/** Open the app's page in the Google Play app (never the browser). */
-export function openPlayStore() {
-  window.location.href = "market://details?id=app.zweiherzen.android";
+type ZhUpdater = {
+  install(o: { url: string }): Promise<{ started?: boolean; needsPermission?: boolean }>;
+  addListener(e: "progress", f: (p: { percent: number }) => void): Promise<{ remove: () => Promise<void> }>;
+};
+let updater: ZhUpdater | null = null;
+
+/**
+ * Download the new version inside the app and open Android's installer (no browser, no store).
+ * Returns "permission" when Android first needs "Install unknown apps" switched on for the app.
+ */
+export async function nativeInstallUpdate(url: string, onProgress: (percent: number) => void): Promise<"started" | "permission"> {
+  updater ??= registerPlugin<ZhUpdater>("ZhUpdater");
+  const sub = await updater.addListener("progress", (p) => onProgress(p.percent));
+  try {
+    const r = await updater.install({ url });
+    return r.needsPermission ? "permission" : "started";
+  } finally {
+    await sub.remove();
+  }
 }

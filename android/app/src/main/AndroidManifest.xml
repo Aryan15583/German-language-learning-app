@@ -47,6 +47,8 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Message notifications and daily reminders -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Updates from inside the app: open Android's installer for the new version -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- "Save to gallery" on older phones (Android 9 and below; newer ones need no permission).
          The app never reads the phone's photos, so no photo/video read permission. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />

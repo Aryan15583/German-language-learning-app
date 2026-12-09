@@ -1,8 +1,8 @@
 import { CheckCircle2, Download, Smartphone, MoreVertical, RefreshCw, Share, SquarePlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useInstall } from "../web/install";
-import { applyWebUpdate, checkWebUpdate, type WebUpdate } from "../web/appUpdate";
-import { isNativeApp, nativeAppVersion, openPlayStore } from "../web/native";
+import { APK_URL, applyWebUpdate, checkWebUpdate, latestAndroidBuild, type WebUpdate } from "../web/appUpdate";
+import { isNativeApp, nativeAppBuild, nativeInstallUpdate } from "../web/native";
 import { Button, Card } from "./ui";
 
 /** Profile → "Download the app": one button where the browser allows it, simple steps where it doesn't. */
@@ -99,52 +99,98 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
   );
 }
 
-/** The app's Google Play page. Set PLAY_LIVE once the app is published there. */
-export const PLAY_URL = "https://play.google.com/store/apps/details?id=app.zweiherzen.android";
-const PLAY_LIVE = false;
-
 /**
- * The Android app is separate from the website and only comes from Google Play.
- * Website (Android phones): a "Get it on Google Play" link once it's published.
- * Inside the app: its version, and updates through Google Play.
+ * The Android app: a separate, real app (everything built in, no Chrome needed).
+ * Website on Android phones: download it once. Inside the app: it updates itself.
  */
 export function AndroidAppCard() {
   const { platform } = useInstall();
+  const [published, setPublished] = useState(false);
+  useEffect(() => {
+    if (platform !== "android" || isNativeApp()) return;
+    let alive = true;
+    latestAndroidBuild().then((b) => alive && setPublished(b !== null));
+    return () => {
+      alive = false;
+    };
+  }, [platform]);
   if (isNativeApp()) return <NativeAppCard />;
-  if (platform !== "android" || !PLAY_LIVE) return null;
+  if (platform !== "android" || !published) return null;
   return (
     <Card className="mt-4">
       <h2 className="mb-1 flex items-center gap-2 text-lg font-bold">
         <Smartphone size={20} className="text-plum" /> Also available: the Android app
       </h2>
-      <p className="text-sm text-muted">A real app from Google Play — same account, same chats. The website keeps working too.</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <a href={PLAY_URL} target="_blank" rel="noopener noreferrer" className="btn-primary inline-flex items-center gap-2 rounded-full px-7 py-4 text-lg font-semibold text-white">
-          <Download size={20} /> Get it on Google Play
-        </a>
-      </div>
+      <p className="text-sm text-muted">A real app with everything built in — same account, same chats. The website keeps working too.</p>
+      <Button size="lg" variant="soft" className="mt-3" href={APK_URL}>
+        <Download size={20} /> Get the Android app
+      </Button>
+      <ol className="mt-4 flex flex-col gap-2 text-sm text-ink">
+        <Step n={1}>
+          Open <b>zwei-herzen.apk</b> when it has downloaded.
+        </Step>
+        <Step n={2}>
+          If Android asks, allow <b>“Install unknown apps”</b> once.
+        </Step>
+        <Step n={3}>
+          Tap <b>Install</b>, then <b>Open</b>, and log in. After that it updates itself (Me → Check for updates).
+        </Step>
+      </ol>
     </Card>
   );
 }
 
-/** Inside the Android app: its version, and updates through Google Play. */
+/** Inside the Android app: its build, and updates downloaded and installed from inside the app. */
 function NativeAppCard() {
-  const [version, setVersion] = useState<string | null>(null);
+  const [mine, setMine] = useState<number | null>(null);
+  const [latest, setLatest] = useState<number | null | "checking">("checking");
+  const [progress, setProgress] = useState<number | null>(null);
+  const [note, setNote] = useState("");
+  const check = () => {
+    setLatest("checking");
+    setNote("");
+    latestAndroidBuild().then(setLatest);
+  };
   useEffect(() => {
-    nativeAppVersion().then(setVersion).catch(() => {});
+    nativeAppBuild().then(setMine).catch(() => {});
+    latestAndroidBuild().then(setLatest);
   }, []);
+  const newer = typeof latest === "number" && mine !== null && latest > mine;
+  const update = async () => {
+    setNote("");
+    setProgress(0);
+    try {
+      const r = await nativeInstallUpdate(APK_URL, (p) => setProgress(p));
+      if (r === "permission") setNote("Switch on “Allow from this source” for Zwei Herzen, come back, and tap Update again.");
+      else setNote("Tap Update in Android’s window. Your chats and progress stay.");
+    } catch {
+      setNote("The update couldn’t be downloaded. Check your internet and try again.");
+    }
+    setProgress(null);
+  };
   return (
     <Card className="mt-4">
       <p className="flex items-center gap-2 font-semibold text-good">
         <CheckCircle2 size={18} /> You’re using the Zwei Herzen app. 💞
       </p>
-      <p className="mt-1 text-sm text-muted">Same account and chats as the website{version ? ` · Version ${version}` : ""}.</p>
+      <p className="mt-1 text-sm text-muted">Same account and chats as the website{mine !== null ? ` · App build ${mine}` : ""}.</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button size="md" variant="soft" onClick={() => openPlayStore()}>
-          <RefreshCw size={16} /> Check for updates
-        </Button>
+        {progress !== null ? (
+          <Button size="md" disabled>
+            <RefreshCw size={16} className="animate-spin" /> Downloading… {progress >= 0 ? `${progress}%` : ""}
+          </Button>
+        ) : newer ? (
+          <Button size="md" onClick={update}>
+            <Download size={18} /> Update now (build {latest})
+          </Button>
+        ) : (
+          <Button size="md" variant="soft" onClick={check} disabled={latest === "checking"}>
+            <RefreshCw size={16} className={latest === "checking" ? "animate-spin" : ""} />
+            {latest === "checking" ? "Checking for updates…" : latest === null ? "Couldn’t check — try again" : "Up to date ✓ · Check again"}
+          </Button>
+        )}
       </div>
-      <p className="mt-2 text-xs text-muted">Opens Google Play. Updates also install by themselves there.</p>
+      {note ? <p className="mt-2 text-xs text-muted">{note}</p> : null}
     </Card>
   );
 }
